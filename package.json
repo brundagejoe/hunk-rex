@@ -1,0 +1,13 @@
+{
+  "name": "hunk-rex",
+  "version": "0.1.0",
+  "description": "Send Hunk review notes to the Claude Code or Codex pane beside you in Rex as you write them",
+  "type": "module",
+  "keywords": ["hunk-extension"],
+  "hunk": { "extensions": ["./index.ts"] },
+  "devDependencies": {
+    "hunkdiff": "0.24.1",
+    "typescript": "^5.6.0",
+    "@types/bun": "latest"
+  }
+}
