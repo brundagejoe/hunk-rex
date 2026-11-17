@@ -15,7 +15,7 @@ The `@path:line` is a file mention the agent opens itself. The quoted line lets 
 
 | Mode | What happens when you save a note |
 | --- | --- |
-| `stage` (default) | The note is typed into the agent's prompt. Notes pile up; press Enter in the agent pane when you're done reviewing. |
+| `stage` (default) | The note is typed into the agent's prompt. Notes pile up, along with any from [nvim-review](https://github.com/brundagejoe/nvim-review); press Enter in the agent pane when you're done reviewing. |
 | `submit` | The note is typed and submitted, so the agent starts on it right away. |
 | `off` | Nothing is sent. |
 

@@ -8,7 +8,7 @@ import type {
 } from "hunkdiff/extension";
 import { type Anchor, type NoteKind, formatNote, range } from "./src/format.ts";
 import { lineText } from "./src/patch.ts";
-import { AGENT_NAMES, type AgentPane, Rex, repoRootOf } from "./src/rex.ts";
+import { AGENT_NAMES, type AgentPane, Rex, forgetPaste, promptHasNotes, rememberPaste, repoRootOf } from "./src/rex.ts";
 
 type Mode = "stage" | "submit" | "off";
 const MODES: readonly Mode[] = ["stage", "submit", "off"];
@@ -99,8 +99,8 @@ export default function (hunk: HunkExtensionAPI) {
     if (target && rex) {
       const current = await rex.inspectPane(target.blockId).catch(() => null);
       if (current?.app === target.app) {
-        if (current.state === "working" && target.state !== "working") staged = 0;
-        target = { ...target, state: current.state };
+        if (current.statusAt !== target.statusAt) staged = 0;
+        target = { ...target, state: current.state, statusAt: current.statusAt };
         return target;
       }
       target = null;
@@ -112,13 +112,15 @@ export default function (hunk: HunkExtensionAPI) {
 
   async function writeToAgent(ctx: Ctx, pane: AgentPane, text: string) {
     if (!rex) return;
-    const separator = mode === "stage" && staged > 0 ? "\n\n" : "";
+    const separator = mode === "stage" && promptHasNotes(pane) ? "\n\n" : "";
     await rex.paste(pane.blockId, separator + text);
     if (mode === "submit") {
       await sleep(SUBMIT_DELAY_MS);
       await rex.pressEnter(pane.blockId);
+      forgetPaste(pane);
     } else {
       staged++;
+      rememberPaste(pane);
     }
   }
 

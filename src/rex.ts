@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { basename } from "node:path";
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
 
 export const AGENT_NAMES: Record<string, string> = {
   "claude-code": "Claude Code",
@@ -15,6 +16,7 @@ const AGENT_BINARIES: Record<string, string> = {
 interface StatusRecord {
   state: string;
   effective_app?: string;
+  updated_at?: string;
   owner?: { pid: number; name: string } | null;
 }
 
@@ -36,6 +38,7 @@ export interface AgentPane {
   blockId: string;
   app: string;
   state: string;
+  statusAt?: string;
   cwd?: string;
   sameWindow: boolean;
   inRepo: boolean;
@@ -75,13 +78,13 @@ function within(child: string, parent: string): boolean {
 export function detectAgent(
   records: readonly StatusRecord[],
   foreground: ProcessInfo | null | undefined,
-): { app: string; state: string } | null {
+): { app: string; state: string; statusAt?: string } | null {
   if (!foreground) return null;
 
   const record = records.find(
     (r) => r.effective_app && r.effective_app in AGENT_NAMES && r.owner?.pid === foreground.pid,
   );
-  if (record?.effective_app) return { app: record.effective_app, state: record.state };
+  if (record?.effective_app) return { app: record.effective_app, state: record.state, statusAt: record.updated_at };
 
   for (const name of [foreground.argv0, foreground.invoked_path && basename(foreground.invoked_path), foreground.name]) {
     const app = name ? AGENT_BINARIES[name] : undefined;
@@ -104,7 +107,7 @@ export class Rex {
     return new Rex(env.REX_SESSION, env.REX_BLOCK);
   }
 
-  async inspectPane(blockId: string): Promise<{ app: string; state: string; cwd?: string } | null> {
+  async inspectPane(blockId: string): Promise<{ app: string; state: string; statusAt?: string; cwd?: string } | null> {
     const [status, proc] = await Promise.all([
       rexJson<{ records: StatusRecord[] }>(["block", "call", "-b", blockId, "program_status"]),
       rexJson<{ foreground: ProcessInfo | null }>(["block", "call", "-b", blockId, "process"]),
@@ -132,6 +135,7 @@ export class Rex {
             blockId: b.block_id,
             app: agent.app,
             state: agent.state,
+            statusAt: agent.statusAt,
             cwd,
             sameWindow: b.window_id === self.block.window_id,
             inRepo: !!cwd && (within(cwd, root) || within(root, cwd)),
@@ -195,4 +199,33 @@ export function repoRootOf(cwd: string): Promise<string> {
       resolve(error ? cwd : stdout.trim() || cwd),
     );
   });
+}
+
+/**
+ * Shared with nvim-review so notes from either tool start on their own line. After
+ * typing into a pane, a tool records the agent's status timestamp there. If the
+ * status hasn't changed since, the prompt hasn't been submitted and still holds
+ * earlier notes.
+ */
+function markerPath(pane: AgentPane): { dir: string; path: string } {
+  const dir = join(process.env.XDG_STATE_HOME || join(homedir(), ".local/state"), "rex-review");
+  return { dir, path: join(dir, pane.blockId.replace(/[^\w-]/g, "_")) };
+}
+
+export function promptHasNotes(pane: AgentPane): boolean {
+  try {
+    return readFileSync(markerPath(pane).path, "utf8") === (pane.statusAt ?? "");
+  } catch {
+    return false;
+  }
+}
+
+export function rememberPaste(pane: AgentPane): void {
+  const { dir, path } = markerPath(pane);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path, pane.statusAt ?? "");
+}
+
+export function forgetPaste(pane: AgentPane): void {
+  rmSync(markerPath(pane).path, { force: true });
 }
