@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { detectAgent, pasteSegments } from "../src/rex.ts";
+import { Rex, detectAgent, pasteSegments } from "../src/rex.ts";
 
 const claudeProcess = {
   pid: 18674,
@@ -40,4 +40,10 @@ test("long lines are split into short pastes", () => {
   const segments = pasteSegments(long);
   expect(segments.join("")).toBe(long);
   for (const s of segments) expect(s.length).toBeLessThanOrEqual(500);
+});
+
+test("finds the session from REX_BLOCK when REX_SESSION isn't set", () => {
+  const rex = Rex.fromEnv({ REX_BLOCK: "block:1" });
+  expect(rex?.sessionId).toBe("block:1");
+  expect(rex?.blockId).toBe("block:1");
 });

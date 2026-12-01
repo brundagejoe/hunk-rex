@@ -35,7 +35,7 @@ All three are also in Hunk's **Extensions** menu. Rebind them in `[keybindings]`
 
 ## Finding the agent pane
 
-Hunk inherits `REX_SESSION` and `REX_BLOCK` from the pane it runs in. hunk-rex lists the other panes in that Rex session and asks Rex about each one:
+Hunk inherits `REX_BLOCK` from the pane it runs in. hunk-rex lists the other panes in the Rex session containing that block (or `REX_SESSION`, if set) and asks Rex about each one:
 
 1. `rex block call -b <pane> program_status` — Claude Code reports itself as `claude-code` through Rex's OSC 7501 status. A record only counts if the process that sent it is still the pane's foreground process, since Rex keeps records after a program exits.
 2. Otherwise `rex block call -b <pane> process` — a foreground program named `claude` or `codex` counts.

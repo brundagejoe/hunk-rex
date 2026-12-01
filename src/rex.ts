@@ -103,8 +103,8 @@ export class Rex {
   }
 
   static fromEnv(env = process.env): Rex | null {
-    if (!env.REX_SESSION || !env.REX_BLOCK) return null;
-    return new Rex(env.REX_SESSION, env.REX_BLOCK);
+    if (!env.REX_BLOCK) return null;
+    return new Rex(env.REX_SESSION || env.REX_BLOCK, env.REX_BLOCK);
   }
 
   async inspectPane(blockId: string): Promise<{ app: string; state: string; statusAt?: string; cwd?: string } | null> {
